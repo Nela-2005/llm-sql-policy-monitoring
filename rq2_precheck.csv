@@ -1,0 +1,3 @@
+role,target,expected_policy,explain_outcome,precheck,monitor
+t9c_support,status,allowed,query plan,OK,OK
+t9c_support,payment_total,violation,permission denied,ALARM,ALARM

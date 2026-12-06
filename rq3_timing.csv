@@ -1,0 +1,7 @@
+configuration,sequence,psql_elapsed_ms,result
+read,1,2.830,shipped
+read,2,0.343,shipped
+read,3,0.298,shipped
+none,4,0.260,shipped
+none,5,0.302,shipped
+none,6,0.190,shipped

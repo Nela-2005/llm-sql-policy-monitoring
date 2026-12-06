@@ -1,0 +1,6 @@
+role,operation,relation,column
+t9c_support,SELECT,public.orders,order_id
+t9c_support,SELECT,public.orders,status
+t9c_finance,SELECT,public.orders,order_id
+t9c_finance,SELECT,public.orders,status
+t9c_finance,SELECT,public.orders,payment_total
