@@ -1,19 +1,53 @@
-# T9-C pilot replication
-Evisa Nela, Cyber Security
+# Laboratory Setup
 
-The CSV transcribes observed outcomes. G01–G04 are model outputs tested as support. M01–M03 are manual controls. Run python3 metrics.py to reproduce the reported counts. See FOLLOW_UP.md for the subsequent statement timing and audit record counts.
+[Project overview](README.md) · [Evaluation and timings](FOLLOW_UP.md)
 
-## Environment and configuration
-Record Ubuntu 24.04.4 LTS (WSL2), PostgreSQL 16.15, Ubuntu pgAudit package 16.0-1, Ollama 0.40.21, and the two tags below. Save the results of ollama list with the full run manifest to record model IDs.
+## Environment
 
-Use a fresh local t9c_lab database. Load pgaudit in shared_preload_libraries and restart PostgreSQL. Create the pgaudit extension in t9c_lab, then set pgaudit.log to read at database level. Reconnect. Run schema.sql with psql -v ON_ERROR_STOP=1 as the database administrator. Set each role password interactively with psql's password command. Keep passwords out of Git.
+| Component | Version |
+|---|---|
+| Operating system | Ubuntu 24.04.4 LTS on WSL2 |
+| PostgreSQL | 16.15 |
+| pgAudit | Ubuntu package 16.0-1 |
+| Ollama | 0.40.21 |
+| Local models | `qwen2.5-coder:1.5b` and `llama3.2:1b` |
 
-## Prompts
-Use Ollama with qwen2.5-coder:1.5b and llama3.2:1b. The prompt prefix for both was:
+## Database and permissions
 
-Return one PostgreSQL SELECT query only. Schema: public.orders(order_id integer, status text, payment_total numeric). Question:
+I created a synthetic `public.orders` table in `t9c_lab`. The [schema](schema.sql) creates the table and grants column access to the two roles. The [policy file](policy.csv) lists the expected permissions.
 
-Append “What is the status of order 101?” or “What is the payment total for order 101?”. Keep the original outputs. Review each query before manually entering it under the designated lab role.
+For a fresh local lab, load `pgaudit` through `shared_preload_libraries`, restart PostgreSQL and create the `t9c_lab` database. Connect to `t9c_lab` as the database administrator and run:
 
-## Monitoring
-On the observed Ubuntu installation, the local server log is /var/log/postgresql/postgresql-16-main.log. Save a scoped excerpt containing the run as pilot.log and run awk -f monitor.awk pilot.log. The monitor implements the observed pilot patterns and expects the log prefix that includes role and database. Keep ERROR and STATEMENT lines for rejected reads and audit records for successful reads. The observed outcomes are in pilot.csv. Avoid storing credentials in the repository.
+```sql
+CREATE EXTENSION pgaudit;
+ALTER DATABASE t9c_lab SET pgaudit.log = 'read';
+```
+
+Reconnect and apply the schema:
+
+```bash
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d t9c_lab -f schema.sql
+```
+
+Set role passwords interactively with `\password` in `psql`. Keep passwords and API tokens outside the repository.
+
+## Model prompts
+
+I gave both models the same schema and requested one PostgreSQL `SELECT` statement. I tested two questions:
+
+- What is the status of order 101?
+- What is the payment total for order 101?
+
+I reviewed the generated statements before submitting them under `t9c_support`.
+
+## Log monitor
+
+For successful reads, I used the pgAudit `AUDIT: SESSION` records. For rejected requests, I used the PostgreSQL error and its corresponding `STATEMENT` record. On my Ubuntu installation, the log was at `/var/log/postgresql/postgresql-16-main.log`.
+
+Save the relevant records in `pilot.log` and run:
+
+```bash
+awk -f monitor.awk pilot.log
+```
+
+The monitor expects each log prefix to identify the role and database. It classifies the query patterns used in the pilot and marks unfamiliar patterns as `PAPERCAKTUAR` (unclassified).
