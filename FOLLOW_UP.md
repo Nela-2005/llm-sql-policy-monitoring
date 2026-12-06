@@ -1,9 +1,33 @@
-# RQ2 and RQ3 follow-up
+# Pre-execution Checks and Audit Timings
 
-The CSVs transcribe observed laboratory results. Run python3 rq3_summary.py to calculate the timing medians. The client times cover only the SELECT statement. Login role postgres and effective role t9c_support differ for the follow-up. The original pilot used actual role connections.
+[Project overview](README.md) · [Lab setup](LAB_SETUP.md)
 
-RQ2 ran EXPLAIN without ANALYZE under SET ROLE t9c_support, using the status and payment-total SELECT queries for order 101.
+## RQ2 — Pre-execution comparison
 
-RQ3 ran in one psql connection with timing enabled. Set pgaudit.log to read before SET ROLE t9c_support, run SELECT status FROM public.orders WHERE order_id = 101 three times, then RESET ROLE, set pgaudit.log to none, SET ROLE t9c_support, and run the same query three times. The log filter identified three READ audit entries from the run. The fixed order makes cache warming a possible confound.
+I ran `EXPLAIN` without `ANALYZE` under the `t9c_support` role. PostgreSQL checked the permissions for both statements without executing the `SELECT` queries.
 
-Alert latency, byte overhead and expanded detection metrics remain pending.
+| Request for order 101 | Pre-execution result | Log monitor |
+|---|---|---|
+| Read `status` | Query plan produced | **OK** |
+| Read `payment_total` | Permission denied | **ALARM** |
+
+The two checks agreed on **2/2 cases**. See [recorded decisions](rq2_precheck.csv).
+
+## RQ3 — Effect of read auditing
+
+I ran the same permitted status query six times in one `psql` connection. The login role was `postgres`, and the effective role for each `SELECT` was `t9c_support`.
+
+| `pgaudit.log` | Statement times (ms) | Median (ms) | READ audit records |
+|---|---|---:|---:|
+| `read` | 2.830, 0.343, 0.298 | **0.343** | 3 |
+| `none` | 0.260, 0.302, 0.190 | **0.260** | 0 |
+
+The difference between medians was **0.083 ms**. I ran the enabled condition first, so run order and cache warming may have affected the comparison. The `psql` timings cover the `SELECT` statements. Alert delay and log volume in bytes remain unmeasured.
+
+[Raw timings](rq3_timing.csv) · [Audit record counts](rq3_log_counts.csv)
+
+To reproduce the timing summary from the recorded CSV:
+
+```bash
+python3 rq3_summary.py
+```
